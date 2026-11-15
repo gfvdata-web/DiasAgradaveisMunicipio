@@ -1,0 +1,61 @@
+name: Atualizar dados do INMET
+
+# Todo dia 10, baixa o ZIP de 2026 do INMET (o arquivo do ano corrente é atualizado mês a mês),
+# refaz os JSON de docs/dados/, roda os testes, commita se mudou e publica.
+# O site cobre só 2025 e 2026: depois que o ZIP de 2026 fechar (jan/fev de 2027), desligar o cron.
+
+on:
+  schedule:
+    - cron: "0 9 10 * *"
+  workflow_dispatch:
+    inputs:
+      anos:
+        description: "Anos a refazer (separados por espaço)"
+        default: "2026"
+
+concurrency:
+  group: atualizar-dados
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      mudou: ${{ steps.commit.outputs.mudou }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: pip install -r requirements.txt
+      - name: Rodar o pipeline
+        run: python -m pipeline.rodar --anos ${{ github.event.inputs.anos || '2026' }}
+      - name: Testes
+        run: bash scripts/check
+      - name: Commit
+        id: commit
+        run: |
+          if git diff --quiet -- docs/dados; then
+            echo "mudou=nao" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/dados
+          git commit -m "Dados do INMET atualizados ($(date -u +%Y-%m-%d))"
+          git push
+          echo "mudou=sim" >> "$GITHUB_OUTPUT"
+
+  publicar:
+    needs: atualizar
+    if: needs.atualizar.outputs.mudou == 'sim'
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit

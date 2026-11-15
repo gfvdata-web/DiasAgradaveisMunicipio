@@ -1,0 +1,11 @@
+// Site estático (docs/) servido por um Worker só de assets: sem código, sem D1, sem Cron.
+// Os dados são gerados pelo pipeline Python (pipeline/rodar.py) e atualizados pelo Actions.
+{
+  "name": "dias-agradaveis",
+  "account_id": "24bbd7ba409d9e38e4636846172bd76d",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "./docs" },
+  "routes": [{ "pattern": "climaagradavel.gfvdata.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

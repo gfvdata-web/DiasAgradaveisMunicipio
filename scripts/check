@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Checagem do repo. Sem argumento: tudo. Com um arquivo: só o que vale para ele.
+# Silencioso quando passa; sai com 1 e uma mensagem curta quando falha.
+# Sem rede, sem tokens, sem navegador, sem os ZIP do INMET (gitignorados): usa tests/fixtures/.
+# Chamado pelo hook global (~/.claude/hooks/run-check.sh) depois de cada edição e
+# pelo .githooks/pre-commit (modo completo) antes de cada commit.
+#
+# Cobertura (cada linha tem teste; "(sem teste: motivo)" onde não dá sem rede/navegador):
+#   Leitura do CSV do INMET (cabeçalho, -9999/vazio, altitude NULL, ZIP, data de corte) tests/test_pipeline.py
+#   Dia local UTC-3 e mínimo de 18 horas; regra 18-28 °C / orvalho 16 °C nas bordas    tests/test_pipeline.py
+#   Interpolação IDW (estação na sede, gradiente de altitude, raio, dia inválido)      tests/test_pipeline.py
+#   Ponto no polígono (com buraco) para o município da estação                         tests/test_pipeline.py
+#   Contrato de docs/dados/ (meta, municípios por ano = referência, soma dos meses,
+#     estados, estações, cidades de referência Manaus/Salvador/Monte Verde, CSV)        tests/test_contrato_dados.py
+#   Página: ids do app.js no HTML, links locais, malhas, GoatCounter, tema             tests/test_paginas.py
+#   Publicação: wrangler.jsonc só de assets, deploy.yml e atualizar-dados.yml          tests/test_paginas.py
+#   JS: escapar, escala da cor (ano cheio e parcial), dias por mês até a data de corte tests/js/app.test.js
+#   Sintaxe de docs/js/*.js                                                             node --check
+#   (sem teste: download do INMET e do IBGE/OpenTopoData — rede; laço completo do rodar.py
+#    com os ZIP reais — 170 MB, roda no Actions; desenho do Canvas e CSS — conferidos no navegador)
+cd "$(dirname "$0")/.." || exit 1
+alvo="$(printf '%s' "${1:-}" | sed 's#\\#/#g')";alvo="${alvo#"$(pwd -W 2>/dev/null || pwd)/"}"; alvo="${alvo#"$(pwd)/"}"
+falhas=0
+export PYTHONDONTWRITEBYTECODE=1 PYTHONIOENCODING=utf-8
+
+# Roda um comando; só mostra a saída (cortada) se falhar.
+rodar() {
+  local saida
+  if ! saida="$("$@" 2>&1)"; then
+    printf '%s\n' "$saida" | tail -40
+    falhas=1
+  fi
+}
+testes_py() { rodar python -m unittest -q "$@"; }
+testes_js() { rodar node --test tests/js/*.test.js; }
+sintaxe_js() { for f in docs/js/*.js; do rodar node --check "$f"; done; }
+
+case "$alvo" in
+  "")
+    rodar python -m unittest discover -q -s tests -t .
+    testes_js
+    sintaxe_js
+    ;;
+  pipeline/*.py)            testes_py tests.test_pipeline ;;
+  tests/fixtures/*)         testes_py tests.test_pipeline ;;
+  tests/js/*.js)            testes_js ;;
+  tests/test_*.py)          m="${alvo%.py}"; testes_py "${m//\//.}" ;;
+  docs/dados/*)             testes_py tests.test_contrato_dados ;;
+  docs/js/*.js)             rodar node --check "$alvo"; testes_js; testes_py tests.test_paginas ;;
+  docs/*.html|docs/css/*)   testes_py tests.test_paginas ;;
+  .github/*|wrangler.jsonc|.gitignore) testes_py tests.test_paginas ;;
+  *)                        : ;;
+esac
+exit $falhas

@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.ipynb_checkpoints/
+
+# Dados brutos — regeneráveis pela Etapa 2 (coleta)
+dados/brutos/*
+!dados/brutos/.gitkeep
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Claude Code (config local da máquina)
+.claude/settings.local.json
+
+# Wrangler (Cloudflare)
+.wrangler/
+
+# Logs locais do pipeline
+dados/*.log
