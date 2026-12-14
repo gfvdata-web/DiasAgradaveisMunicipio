@@ -18,7 +18,7 @@ function escapar(v) {
 }
 const fmt = (n) => (n === null || n === undefined ? "—" : Number(n).toLocaleString("pt-BR"));
 /* " (42% do período)": dias sobre o total de dias com dado; vazio sem total. */
-const pct = (dias, total) => (total > 0 ? ` (${Math.round((100 * dias) / total)}%${estado.meta.anos[estado.ano].parcial ? " do período" : " do ano"})` : "");
+const pct = (dias, total, ano = estado.ano) => (total > 0 ? ` (${Math.round((100 * dias) / total)}%${estado.meta.anos[ano].parcial ? " do período" : " do ano"})` : "");
 const dataBR = (s) => s.split("-").reverse().join("/");
 
 async function json(caminho) {
@@ -127,17 +127,17 @@ function painelMunicipio(ibge) {
   const outro = ANOS.filter((a) => a !== estado.ano && estado.dados[a]).map((a) => {
     const w = estado.dados[a].mun.m[ibge];
     const ma = estado.meta.anos[a];
-    return w ? `<dt>${a}${ma.parcial ? " (até " + dataBR(ma.fim) + ")" : ""}</dt><dd>${fmt(w[0])} dias</dd>` : "";
+    return w ? `<dt>${a}${ma.parcial ? " (até " + dataBR(ma.fim) + ")" : ""}</dt><dd>${fmt(w[0])} dias${pct(w[0], w[1], a)}</dd>` : "";
   }).join("");
   const ests = estacoesDoMunicipio(ibge).map((e) =>
-    `<dt>Estação ${escapar(e[0])}</dt><dd>${escapar(e[1])}: ${fmt(e[7])} dias em ${fmt(e[8])} com dado</dd>`).join("");
+    `<dt>Estação ${escapar(e[0])}</dt><dd>${escapar(e[1])}: ${fmt(e[7])} dias em ${fmt(e[8])} com dado (${e[8] > 0 ? Math.round((100 * e[7]) / e[8]) : 0}%)</dd>`).join("");
   const avisos = [];
   if (n === 0) avisos.push("Nenhuma estação com dado num raio de 300 km: sem estimativa.");
   else if (dist !== null && dist > LONGE_KM) avisos.push(`A estação mais próxima com dado fica a cerca de ${fmt(dist)} km: estimativa pouco confiável.`);
   if (m.parcial) avisos.push(`Ano parcial (${dataBR(m.inicio)} a ${dataBR(m.fim)}). No ritmo do período, daria cerca de ${fmt(ritmo)} dias em 12 meses.`);
   el.innerHTML = `
     <h2>${escapar(ref[0])} <span class="uf">${escapar(ref[1])}</span></h2>
-    <p class="numero">${n === 0 ? "—" : fmt(dias)} <small>dias agradáveis em ${estado.ano}${m.parcial ? " (até " + dataBR(m.fim) + ")" : ""}</small></p>
+    <p class="numero">${n === 0 ? "—" : fmt(dias)} <small>dias agradáveis em ${estado.ano}${m.parcial ? " (até " + dataBR(m.fim) + ")" : ""}${n > 0 ? pct(dias, n) : ""}</small></p>
     ${n > 0 ? barrasMeses(meses, diasPorMes()) : ""}
     <dl>
       <dt>Altitude da sede</dt><dd>${fmt(ref[4])} m</dd>
@@ -153,7 +153,7 @@ function painelEstacao(e) {
   const ref = estado.ref[e[6]];
   document.getElementById("painel").innerHTML = `
     <h2>${escapar(e[1])} <span class="uf">${escapar(e[2])} · ${escapar(e[0])}</span></h2>
-    <p class="numero">${fmt(e[7])} <small>dias agradáveis em ${estado.ano}, contados na estação</small></p>
+    <p class="numero">${fmt(e[7])} <small>dias agradáveis em ${estado.ano}, contados na estação${pct(e[7], e[8])}</small></p>
     ${barrasMeses(e[10], diasPorMes())}
     <dl>
       <dt>Altitude</dt><dd>${fmt(e[5])} m</dd>
