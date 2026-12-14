@@ -17,6 +17,8 @@ function escapar(v) {
   return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 const fmt = (n) => (n === null || n === undefined ? "—" : Number(n).toLocaleString("pt-BR"));
+/* " (42% do período)": dias sobre o total de dias com dado; vazio sem total. */
+const pct = (dias, total) => (total > 0 ? ` (${Math.round((100 * dias) / total)}%${estado.meta.anos[estado.ano].parcial ? " do período" : " do ano"})` : "");
 const dataBR = (s) => s.split("-").reverse().join("/");
 
 async function json(caminho) {
@@ -294,14 +296,17 @@ function ligarEventos() {
       let html = null;
       if (estado.visao === "estacoes") {
         const p = Mapa.pontoEm(x, y);
-        if (p) html = `<b>${escapar(p.e[1])}</b> ${escapar(p.e[2])}<br>${fmt(p.e[7])} dias agradáveis`;
+        if (p) html = `<b>${escapar(p.e[1])}</b> ${escapar(p.e[2])}<br>${fmt(p.e[7])} dias agradáveis${pct(p.e[7], p.e[8])}`;
       } else {
         const c = Mapa.municipioEm(x, y);
         if (c !== Mapa.hover) { Mapa.hover = c; desenhar(); }
         const ref = c && estado.ref[c];
         if (ref) {
-          const val = estado.visao === "estados" ? dadosAno().uf.u[ref[1]]?.mediana : valorMunicipio(c);
-          html = `<b>${escapar(ref[0])}</b> ${escapar(ref[1])}<br>${val === null || val === undefined ? "sem estimativa" : fmt(val) + " dias" + (estado.visao === "estados" ? " (mediana " + escapar(ref[1]) + ")" : "")}`;
+          const ehUF = estado.visao === "estados";
+          const val = ehUF ? dadosAno().uf.u[ref[1]]?.mediana : valorMunicipio(c);
+          // denominador: dias do período (ano inteiro ou parcial); no município, os dias com estimativa
+          const total = ehUF ? estado.meta.anos[estado.ano].dias : dadosAno().mun.m[c]?.[1];
+          html = `<b>${escapar(ref[0])}</b> ${escapar(ref[1])}<br>${val === null || val === undefined ? "sem estimativa" : fmt(val) + " dias" + pct(val, total) + (ehUF ? ", mediana " + escapar(ref[1]) : "")}`;
         }
       }
       if (!html) { dica.hidden = true; return; }
